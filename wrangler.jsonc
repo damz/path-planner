@@ -1,0 +1,5 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "path-planner",
+  "pages_build_output_dir": "dist"
+}

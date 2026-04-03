@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 236.2 114.3">
+  <!-- Table inside area (wall-to-wall) — the robot boundary -->
+  <rect class="field" width="236.2" height="114.3"
+        fill="#f0f0f0" stroke="#666" stroke-width="0.5"/>
+
+  <!-- Mat: flush south (bottom), centered east-west -->
+  <!-- North gap: 0.6 cm, east/west gap: 0.3 cm each -->
+  <rect x="0.3" y="0.6" width="235.6" height="113.7"
+        fill="#e2e2e2" stroke="#999" stroke-width="0.3"/>
+
+  <!-- Home area (south strip on the mat, ~30 cm tall) -->
+  <rect x="0.3" y="84.3" width="235.6" height="30"
+        fill="#d8d8d8" stroke="none"/>
+  <text x="118.1" y="101" text-anchor="middle"
+        font-family="sans-serif" font-size="4" fill="#999">HOME</text>
+</svg>
