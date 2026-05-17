@@ -481,3 +481,11 @@ class GracefulController:
             v = -v
         self._kin.set_velocities(v, 0.0, omega)
         return True
+
+    def run(self) -> None:
+        """Drive odometry and controller in a loop until the final pose is reached."""
+        while True:
+            step = Step()
+            self._odom.update(step)
+            if not self.update(step):
+                break

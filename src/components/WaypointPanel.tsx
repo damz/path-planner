@@ -100,13 +100,7 @@ export default function WaypointPanel({
       lines.push(`o.reset(Pose(${sx}, ${sy}, ${stheta}))`);
     }
     lines.push(
-      `c = GracefulController(o, k, [${poses.join(", ")}], v_max=${p.vMax}, k1=${p.k1}, k2=${p.k2}, beta=${p.beta}, lam=${p.lambda}, r_thresh=${p.rThresh}, reverse=${reverse ? "True" : "False"})`,
-      "",
-      "while True:",
-      "    s = Step()",
-      "    o.update(s)",
-      "    if not c.update(s):",
-      "        break",
+      `GracefulController(o, k, [${poses.join(", ")}], v_max=${p.vMax}, k1=${p.k1}, k2=${p.k2}, beta=${p.beta}, lam=${p.lambda}, r_thresh=${p.rThresh}, reverse=${reverse ? "True" : "False"}).run()`,
     );
     void navigator.clipboard.writeText(lines.join("\n"));
   }
