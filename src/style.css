@@ -73,6 +73,12 @@ html, body, #root {
   gap: 8px;
 }
 
+.panel-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
 .section-header {
   display: flex;
   align-items: center;

@@ -2,6 +2,7 @@ import { useState } from "react";
 import * as Y from "yjs";
 import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, Copy01, DotsVertical, Plus, Trash01, XClose } from "@untitledui/icons";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
+import { formatControllerCall, formatPose } from "../programCodegen";
 import type { ControllerParams, Pose, SegmentOverrides } from "../types";
 import type { WaypointRef } from "../yjs/yjsDoc";
 import ConfirmDialog from "./ConfirmDialog";
@@ -72,36 +73,12 @@ export default function WaypointPanel({
   }
 
   function copyPoses() {
-    // Skip the first waypoint (start pose)
-    const poses = waypoints.slice(1).map((w) => {
-      const x = Math.round(w.x * 10) / 10;
-      const y = Math.round(w.y * 10) / 10;
-      const theta = Math.round(w.theta * 1000) / 1000;
-      return `Pose(${x}, ${y}, ${theta})`;
-    });
-
-    // Effective controller params (global + per-segment overrides)
-    const p = {
-      vMax: overrides.vMax ?? controller.vMax,
-      k1: overrides.k1 ?? controller.k1,
-      k2: overrides.k2 ?? controller.k2,
-      beta: overrides.beta ?? controller.beta,
-      lambda: overrides.lambda ?? controller.lambda,
-      rThresh: overrides.rThresh ?? controller.rThresh,
-    };
-    const reverse = overrides.reverse ?? false;
-
     const lines: string[] = [];
     if (currentSegment === 0) {
-      const start = waypoints[0];
-      const sx = Math.round(start.x * 10) / 10;
-      const sy = Math.round(start.y * 10) / 10;
-      const stheta = Math.round(start.theta * 1000) / 1000;
-      lines.push(`o.reset(Pose(${sx}, ${sy}, ${stheta}))`);
+      lines.push(`o.reset(${formatPose(waypoints[0])})`);
     }
-    lines.push(
-      `GracefulController(o, k, [${poses.join(", ")}], v_max=${p.vMax}, k1=${p.k1}, k2=${p.k2}, beta=${p.beta}, lam=${p.lambda}, r_thresh=${p.rThresh}, reverse=${reverse ? "True" : "False"}).run()`,
-    );
+    // Skip the first waypoint (segment start pose)
+    lines.push(formatControllerCall(waypoints.slice(1), controller, overrides));
     void navigator.clipboard.writeText(lines.join("\n"));
   }
 

@@ -1,10 +1,11 @@
-import { Clipboard, Copy01, DotsVertical, Download01, Edit02, HelpCircle, RefreshCw01, Tool01, Upload01 } from "@untitledui/icons";
+import { Check, Clipboard, Copy01, DotsVertical, Download01, Edit02, HelpCircle, RefreshCw01, Tool01, Upload01 } from "@untitledui/icons";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import * as Tooltip from "@radix-ui/react-tooltip";
 import type { ReactNode } from "react";
 import { useMemo, useRef, useState } from "react";
 import HelpDialog from "./HelpDialog";
 import { AVATARS } from "../avatars";
+import { generateProgram } from "../programCodegen";
 import type {
   AppState,
   ControllerParams,
@@ -51,6 +52,7 @@ export default function ConfigPanel({
 }: ConfigPanelProps) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [programCopied, setProgramCopied] = useState(false);
 
   const fieldDims = useMemo(() => {
     try {
@@ -66,13 +68,24 @@ export default function ConfigPanel({
     return null;
   }, [field.svg]);
 
-  function copyJson() {
-    const plainSegments: Segment[] = segments.map((s) => ({
+  function plainSegments(): Segment[] {
+    return segments.map((s) => ({
       waypoints: s.waypoints.map(({ x, y, theta }) => ({ x, y, theta })),
       overrides: s.overrides,
     }));
-    const state: AppState = { field, robot, controller, startPose, segments: plainSegments };
+  }
+
+  function copyJson() {
+    const state: AppState = { field, robot, controller, startPose, segments: plainSegments() };
     void navigator.clipboard.writeText(JSON.stringify(state, null, 2));
+  }
+
+  function copyProgram() {
+    const program = generateProgram(robot, controller, startPose, plainSegments());
+    void navigator.clipboard.writeText(program).then(() => {
+      setProgramCopied(true);
+      window.setTimeout(() => { setProgramCopied(false); }, 1500);
+    });
   }
 
   async function importJson() {
@@ -116,6 +129,10 @@ export default function ConfigPanel({
     <div className={`config-panel${animating ? " disabled" : ""}`}>
       <div className="panel-header">
         <h2>Path Planner</h2>
+        <div className="panel-header-actions">
+        <button type="button" className="icon-btn" title="Copy program" onClick={copyProgram}>
+          {programCopied ? <Check size={16} /> : <Copy01 size={16} />}
+        </button>
         <DropdownMenu.Root>
           <DropdownMenu.Trigger asChild>
             <button type="button" className="icon-btn" title="Menu">
@@ -155,6 +172,7 @@ export default function ConfigPanel({
             </DropdownMenu.Content>
           </DropdownMenu.Portal>
         </DropdownMenu.Root>
+        </div>
       </div>
       <input ref={fileRef} type="file" accept=".svg" style={{ display: "none" }}
         onChange={handleSvgLoad} />
