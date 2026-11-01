@@ -478,7 +478,7 @@ function deduped<T>(
     const ts = meta?.lastUpdated ?? 0;
     const existing = seen.get(pid);
     if (existing && existing.ts >= ts) return;
-    const value = mapper(state as Record<string, unknown>, clientId);
+    const value = mapper(state, clientId);
     if (value === null) return;
     seen.set(pid, { value, ts });
   });
