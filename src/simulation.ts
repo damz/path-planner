@@ -94,7 +94,8 @@ function simulationStep(
   }
 
   let isLast = state.targetIdx === waypoints.length - 1
-  let { v, omega, r } = gracefulStep(state.pose, waypoints[state.targetIdx], params, isLast, reverse)
+  const first = gracefulStep(state.pose, waypoints[state.targetIdx], params, isLast, reverse)
+  let { v, omega } = first
 
   // Target switching — recompute control for new target
   if (isLast) {
@@ -102,10 +103,10 @@ function simulationStep(
       state.finished = true
       return null
     }
-  } else if (r < params.rThresh) {
+  } else if (first.r < params.rThresh) {
     state.targetIdx++
     isLast = state.targetIdx === waypoints.length - 1;
-    ({ v, omega, r } = gracefulStep(state.pose, waypoints[state.targetIdx], params, isLast, reverse))
+    ({ v, omega } = gracefulStep(state.pose, waypoints[state.targetIdx], params, isLast, reverse))
     if (Math.abs(v) < 1e-6) {
       state.finished = true
       return null
