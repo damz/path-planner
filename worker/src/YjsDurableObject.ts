@@ -12,7 +12,7 @@ export class YjsDurableObject extends DurableObject {
   private ydoc: Y.Doc | null = null;
   private awareness: awarenessProtocol.Awareness | null = null;
 
-  constructor(ctx: DurableObjectState, env: unknown) {
+  constructor(ctx: DurableObjectState, env: Cloudflare.Env) {
     super(ctx, env);
     this.ctx.setWebSocketAutoResponse(
       new WebSocketRequestResponsePair("ping", "pong"),
