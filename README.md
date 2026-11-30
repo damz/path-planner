@@ -1,73 +1,56 @@
-# React + TypeScript + Vite
+# Path Planner
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Browser tool to plan autonomous runs for a FIRST LEGO League robot (LEGO SPIKE Prime, differential drive). Place waypoints on an SVG field, simulate the run, and export a MicroPython program.
 
-Currently, two official plugins are available:
+Live: https://path-planner.pages.dev
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+## Features
 
-## React Compiler
+- Field defined by an SVG with `.field` and `.obstacle` elements. See `src/help.md`.
+- Waypoints with position and heading, grouped in segments with per-segment controller overrides.
+- Simulation of the robot footprint against the field boundary and obstacles.
+- Graceful-steering controller (Park and Kuipers, ICRA 2011).
+- Tuning wizard for wheel radius and wheel base.
+- "Copy program" exports MicroPython for the SPIKE hub, built on `src/drive_simplified.py` (kinematics, encoder and gyro odometry, controller).
+- Live collaboration on a session through Yjs. State persists locally in IndexedDB.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+Units are centimeters and radians. Field coordinates are X right, Y up.
 
-## Expanding the ESLint configuration
+## Development
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+```sh
+npm install
+npm run dev
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+| Command | Effect |
+| --- | --- |
+| `npm run build` | Type-check and build to `dist/` |
+| `npm run lint` | Run ESLint |
+| `npm run dev:worker` | Run the sync worker locally (`ws://localhost:8787/sync`) |
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+## Layout
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+| Path | Content |
+| --- | --- |
+| `src/` | React app: simulation, controller code generation, components |
+| `src/drive_simplified.py` | MicroPython runtime embedded in exported programs |
+| `src/yjs/` | Shared document and sync client |
+| `worker/` | Cloudflare Worker with a Durable Object that relays Yjs updates |
+| `public/` | Static assets, Pages `_headers` and `_redirects` |
+
+## Deployment
+
+Cloudflare Pages hosts the app (project `path-planner`). The deploy is manual:
+
+```sh
+npm run deploy
 ```
+
+The sync worker (`path-planner-sync`) deploys separately:
+
+```sh
+npm run deploy:worker
+```
+
+Set `VITE_SYNC_URL` at build time to the worker's WebSocket URL. Without it, the app runs without remote sync.
