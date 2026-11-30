@@ -537,6 +537,12 @@ html, body, #root {
   justify-content: space-between;
 }
 
+.footer-links {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
 .help-link {
   display: flex;
   align-items: center;
@@ -547,6 +553,9 @@ html, body, #root {
   background: none;
   border: none;
   cursor: pointer;
+  text-decoration: none;
+  font-family: inherit;
+  line-height: 1.2;
 }
 
 .help-link:hover {
