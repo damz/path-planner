@@ -2,9 +2,10 @@ import { useState } from "react";
 import * as Y from "yjs";
 import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, Copy01, DotsVertical, Plus, Trash01, XClose } from "@untitledui/icons";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { formatControllerCall, formatPose } from "../programCodegen";
-import type { ControllerParams, Pose, SegmentOverrides } from "../types";
+import { formatPose, formatSegment } from "../programCodegen";
+import type { ControllerParams, Pose, SegmentCodeKey, SegmentOverrides } from "../types";
 import type { WaypointRef } from "../yjs/yjsDoc";
+import CodeField from "./CodeField";
 import ConfirmDialog from "./ConfirmDialog";
 import NumField from "./NumField";
 
@@ -27,6 +28,8 @@ function defaultForKey(key: keyof SegmentOverrides, controller: ControllerParams
 interface WaypointPanelProps {
   waypoints: WaypointRef[];  // effective waypoints including start
   overrides: SegmentOverrides;
+  before: string;
+  after: string;
   controller: ControllerParams;
   currentSegment: number;
   totalSegments: number;
@@ -35,6 +38,7 @@ interface WaypointPanelProps {
   onRotateWaypoint: (ref: Y.Map<number>, theta: number) => void;
   onDeleteWaypoint: (ref: Y.Map<number>) => void;
   onOverridesChange: (o: SegmentOverrides) => void;
+  onCodeChange: (key: SegmentCodeKey, code: string) => void;
   onPrev: () => void;
   onNext: () => void;
   onAddBefore: () => void;
@@ -45,6 +49,8 @@ interface WaypointPanelProps {
 export default function WaypointPanel({
   waypoints,
   overrides,
+  before,
+  after,
   controller,
   currentSegment,
   totalSegments,
@@ -53,6 +59,7 @@ export default function WaypointPanel({
   onRotateWaypoint,
   onDeleteWaypoint,
   onOverridesChange,
+  onCodeChange,
   onPrev,
   onNext,
   onAddBefore,
@@ -78,7 +85,7 @@ export default function WaypointPanel({
       lines.push(`o.reset(${formatPose(waypoints[0])})`);
     }
     // Skip the first waypoint (segment start pose)
-    lines.push(formatControllerCall(waypoints.slice(1), controller, overrides));
+    lines.push(...formatSegment({ waypoints: waypoints.slice(1), overrides, before, after }, currentSegment));
     void navigator.clipboard.writeText(lines.join("\n"));
   }
 
@@ -253,6 +260,25 @@ export default function WaypointPanel({
           <p className="hint">Click on the field to add waypoints</p>
         )}
       </div>
+
+      <div className="section-header">
+        <h3>Code before</h3>
+      </div>
+      <CodeField
+        key={`before-${currentSegment}`}
+        value={before}
+        placeholder={"c.straight(10)  # cm\nc.rotate_to(90)  # degrees"}
+        onChange={(code) => { onCodeChange("before", code); }}
+      />
+      <div className="section-header">
+        <h3>Code after</h3>
+      </div>
+      <CodeField
+        key={`after-${currentSegment}`}
+        value={after}
+        placeholder="Python run once the path is finished"
+        onChange={(code) => { onCodeChange("after", code); }}
+      />
 
       <ConfirmDialog
         open={confirmWp !== null}

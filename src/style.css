@@ -342,6 +342,70 @@ html, body, #root {
   font-size: 12px;
 }
 
+.code-field {
+  width: 100%;
+  box-sizing: border-box;
+  resize: vertical;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.4;
+  padding: 6px 8px;
+  border: 1px solid #dee2e6;
+  border-radius: 4px;
+  tab-size: 4;
+  white-space: pre;
+  overflow: auto;
+}
+
+/* --- Simulation output --- */
+
+.canvas-stack {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.sim-output {
+  position: absolute;
+  left: 12px;
+  bottom: 48px;
+  max-width: min(480px, calc(100% - 24px));
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  pointer-events: none;
+}
+
+.sim-output pre {
+  margin: 0;
+  padding: 6px 8px;
+  border-radius: 4px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  white-space: pre-wrap;
+  max-height: 160px;
+  overflow: auto;
+  pointer-events: auto;
+}
+
+.sim-error {
+  background: #fff5f5;
+  color: #c92a2a;
+}
+
+.sim-log {
+  background: rgba(241, 243, 245, 0.95);
+}
+
+.sim-status {
+  align-self: flex-start;
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: rgba(241, 243, 245, 0.95);
+  color: #495057;
+  font-size: 12px;
+}
+
 /* --- Overrides --- */
 
 .override-list {

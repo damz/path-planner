@@ -81,6 +81,28 @@ by Jong Jin Park and Benjamin Kuipers (ICRA 2011,
 | **lambda** | Curvature exponent in velocity formula. Must be > 1 |
 | **r_thresh** | Distance threshold (cm) for waypoint switching and final slowdown |
 
+## Segment Code and Manual Movements
+
+Each segment has a **Code before** and a **Code after** box. The Python in them
+runs at top level of the generated program, before and after the segment's
+path. A segment with no waypoints can hold code only.
+
+The generated program defines a persistent controller `c`. It drives each
+segment's path with `c.follow(...)`, and offers movements that keep odometry
+up to date, so later paths start from the right pose. Distances are
+in cm and angles in degrees (counter-clockwise positive, `0` = +X).
+
+| Call | Effect |
+|------|--------|
+| `c.straight(30)` | Drive forward 30 cm. A negative distance drives backward |
+| `c.rotate(90)` | Turn 90° counter-clockwise from the current heading |
+| `c.rotate_to(0)` | Turn to the absolute heading, by the shortest way |
+
+The simulation runs this code too: the path on the field is what the whole
+program does, including these boxes. Print output and errors appear at the
+bottom left of the field. If the robot is blocked by an obstacle or the wall,
+the path stops there and the blocked part is drawn thick.
+
 ## Keyboard & Mouse
 
 | Action | Input |

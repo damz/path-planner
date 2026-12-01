@@ -489,3 +489,174 @@ class GracefulController:
             self._odom.update(step)
             if not self.update(step):
                 break
+
+
+# ---------------------------------------------------------------------------
+# Manual movements (odometry-updated)
+# ---------------------------------------------------------------------------
+
+
+class Controller:
+    """Persistent robot controller: graceful paths and manual movements.
+
+    Holds the odometry, the kinematics and the default tuning. Every movement
+    polls odometry while it runs, so the pose stays valid for the next one.
+    Distances are in cm, angles in degrees (counter-clockwise positive,
+    0 = +X axis, like the planner's theta).
+
+        c = Controller(o, k, v_max=20)
+        c.follow([Pose(50, 0, 0)])   # graceful path through poses
+        c.straight(30)               # drive forward 30 cm
+        c.straight(-10)              # drive back 10 cm
+        c.rotate(90)                 # turn left 90 degrees
+        c.rotate_to(0)               # face +X
+    """
+
+    def __init__(
+        self,
+        odometry: Odometry,
+        kinematics: TankKinematics,
+        v_max: float = 20.0,
+        k1: float = 1.0,
+        k2: float = 3.0,
+        beta: float = 0.4,
+        lam: float = 2.0,
+        r_thresh: float = 2.0,
+        v_min: float = 4.0,
+        accel: float = 60.0,
+        omega_max: float = 2.5,
+        omega_min: float = 0.3,
+        alpha: float = 8.0,
+        heading_gain: float = 4.0,
+        distance_tol: float = 0.3,
+        angle_tol: float = 0.01,
+    ):
+        """
+        Args:
+            v_max, k1, k2, beta, lam, r_thresh: defaults for follow(); see
+                          GracefulController. v_max also caps straight().
+            v_min:        speed floor in cm/s, so the robot finishes the move
+            accel:        acceleration and deceleration in cm/s^2
+            omega_max:    top turn rate in rad/s
+            omega_min:    turn rate floor in rad/s
+            alpha:        turn acceleration and deceleration in rad/s^2
+            heading_gain: rad/s of correction per rad of heading error
+                          while driving straight
+            distance_tol: stop within this distance of the target, cm
+            angle_tol:    stop within this angle of the target, rad
+        """
+        self._odom = odometry
+        self._kin = kinematics
+        self.v_max = v_max
+        self.k1 = k1
+        self.k2 = k2
+        self.beta = beta
+        self.lam = lam
+        self.r_thresh = r_thresh
+        self.v_min = v_min
+        self.accel = accel
+        self.omega_max = omega_max
+        self.omega_min = omega_min
+        self.alpha = alpha
+        self.heading_gain = heading_gain
+        self.distance_tol = distance_tol
+        self.angle_tol = angle_tol
+
+    def follow(
+        self,
+        poses: "list[Pose]",
+        reverse: bool = False,
+        v_max: float = None,
+        k1: float = None,
+        k2: float = None,
+        beta: float = None,
+        lam: float = None,
+        r_thresh: float = None,
+    ) -> None:
+        """Drive through `poses` with the graceful controller.
+
+        Parameters left as None use the defaults given to the constructor.
+        """
+        GracefulController(
+            self._odom,
+            self._kin,
+            poses,
+            v_max=self.v_max if v_max is None else v_max,
+            k1=self.k1 if k1 is None else k1,
+            k2=self.k2 if k2 is None else k2,
+            beta=self.beta if beta is None else beta,
+            lam=self.lam if lam is None else lam,
+            r_thresh=self.r_thresh if r_thresh is None else r_thresh,
+            reverse=reverse,
+        ).run()
+
+    def straight(self, distance: float, v_max: float = None) -> None:
+        """Drive straight by `distance` cm (negative drives backward).
+
+        Holds the heading measured at the start of the move.
+        """
+        if v_max is None:
+            v_max = self.v_max
+        sign = 1.0 if distance >= 0 else -1.0
+        target = abs(distance)
+
+        start = self._odom.update(Step())
+        ux = math.cos(start.theta)
+        uy = math.sin(start.theta)
+        t0 = time.ticks_ms()
+
+        while True:
+            step = Step()
+            pose = self._odom.update(step)
+            travelled = sign * ((pose.x - start.x) * ux + (pose.y - start.y) * uy)
+            remaining = target - travelled
+            if remaining <= self.distance_tol:
+                break
+
+            elapsed = time.ticks_diff(step.now, t0) / 1000.0
+            speed = min(
+                v_max,
+                self.v_min + self.accel * elapsed,
+                self.v_min + math.sqrt(2.0 * self.accel * remaining),
+            )
+            omega = self.heading_gain * _wrap(start.theta - pose.theta)
+            self._kin.set_velocities(sign * speed, 0.0, omega)
+
+        self._kin.stop()
+
+    def rotate(self, degrees: float, omega_max: float = None) -> None:
+        """Turn by `degrees` relative to the current heading.
+
+        Positive turns counter-clockwise (left). Works beyond 180 degrees.
+        """
+        self._turn(math.radians(degrees), omega_max)
+
+    def rotate_to(self, degrees: float, omega_max: float = None) -> None:
+        """Turn to the absolute heading `degrees` by the shortest way."""
+        current = self._odom.update(Step()).theta
+        self._turn(_wrap(math.radians(degrees) - current), omega_max)
+
+    def _turn(self, angle: float, omega_max: float = None) -> None:
+        if omega_max is None:
+            omega_max = self.omega_max
+        sign = 1.0 if angle >= 0 else -1.0
+        target = abs(angle)
+
+        prev = self._odom.update(Step()).theta
+        turned = 0.0
+
+        while True:
+            pose = self._odom.update(Step())
+            turned += sign * _wrap(pose.theta - prev)
+            prev = pose.theta
+            remaining = target - turned
+            if remaining <= self.angle_tol:
+                break
+
+            rate = min(
+                omega_max,
+                self.omega_min + math.sqrt(2.0 * self.alpha * remaining),
+            )
+            self._kin.set_velocities(0.0, 0.0, sign * rate)
+
+        self._kin.stop()
