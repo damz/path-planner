@@ -5,7 +5,7 @@ import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { formatPose, formatSegment } from "../programCodegen";
 import type { ControllerParams, Pose, SegmentCodeKey, SegmentOverrides } from "../types";
 import type { WaypointRef } from "../yjs/yjsDoc";
-import CodeField from "./CodeField";
+import CodeSection from "./CodeSection";
 import ConfirmDialog from "./ConfirmDialog";
 import NumField from "./NumField";
 
@@ -261,20 +261,16 @@ export default function WaypointPanel({
         )}
       </div>
 
-      <div className="section-header">
-        <h3>Code before</h3>
-      </div>
-      <CodeField
-        key={`before-${currentSegment}`}
+      <CodeSection
+        title="Code before"
+        fieldKey={`before-${currentSegment}`}
         value={before}
         placeholder={"c.straight(10)  # cm\nc.rotate_to(90)  # degrees"}
         onChange={(code) => { onCodeChange("before", code); }}
       />
-      <div className="section-header">
-        <h3>Code after</h3>
-      </div>
-      <CodeField
-        key={`after-${currentSegment}`}
+      <CodeSection
+        title="Code after"
+        fieldKey={`after-${currentSegment}`}
         value={after}
         placeholder="Python run once the path is finished"
         onChange={(code) => { onCodeChange("after", code); }}
