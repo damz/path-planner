@@ -25,9 +25,17 @@ export function generateProgram(
   controller: ControllerParams,
   startPose: Pose,
   segments: Segment[],
+  options: { simulatorMarkers?: boolean } = {},
 ): string {
-  const calls = segments
-    .filter((s) => s.waypoints.length > 0)
-    .map((s) => formatControllerCall(s.waypoints, controller, s.overrides))
-  return [generateFullCode(robot), `o.reset(${formatPose(startPose)})`, ...calls].join("\n") + "\n"
+  const markers = options.simulatorMarkers ?? false
+  const calls = segments.flatMap((s, i) => [
+    ...(markers ? [`simulator.mark(${i})`] : []),
+    ...(s.waypoints.length > 0 ? [formatControllerCall(s.waypoints, controller, s.overrides)] : []),
+  ])
+  return [
+    generateFullCode(robot),
+    ...(markers ? ["import simulator"] : []),
+    `o.reset(${formatPose(startPose)})`,
+    ...calls,
+  ].join("\n") + "\n"
 }

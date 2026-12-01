@@ -1,22 +1,23 @@
 import * as Y from "yjs"
 import { Maximize02, Play, XClose } from "@untitledui/icons"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { createSimState, effectiveParams, simulationAdvance, simulateTrajectory } from "../simulation"
-import type { SimState } from "../simulation"
 import { robotCornersInField } from "../transforms"
 import type {
-  ControllerParams,
   FieldConfig,
   Point,
   Pose,
   RobotConfig,
-  SegmentOverrides,
+  TrajectoryPoint,
 } from "../types"
 import type { WaypointRef } from "../yjs/yjsDoc"
 import type { RemoteCursor } from "../yjs/useYjs"
 
 const PAD = 15 // viewBox padding in field-cm
 const ROTATION_SNAP = (2 * Math.PI) / 8 // 45° snap increments
+const BODY_FILL = "rgba(42,157,143,0.3)"
+const BODY_STROKE = "#2a9d8f"
+const CONTACT_FILL = "rgba(231,111,81,0.45)"
+const CONTACT_STROKE = "#e76f51"
 
 /**
  * Field (x,y) → SVG viewBox coordinates.
@@ -55,30 +56,6 @@ function getSvgPoint(svg: SVGSVGElement, e: React.MouseEvent) {
   return { x: sp.x, y: sp.y }
 }
 
-/** Collect all SVGGeometryElement descendants with class "obstacle". */
-function collectObstacles(root: Element): SVGGeometryElement[] {
-  const result: SVGGeometryElement[] = []
-  for (const el of root.querySelectorAll(".obstacle")) {
-    if ("isPointInFill" in el) {
-      result.push(el as SVGGeometryElement)
-    } else {
-      for (const child of el.querySelectorAll("*")) {
-        if ("isPointInFill" in child) {
-          result.push(child as SVGGeometryElement)
-        }
-      }
-    }
-  }
-  return result
-}
-
-/** Find the .field boundary element (SVGGeometryElement). */
-function findFieldBoundary(root: Element): SVGGeometryElement | null {
-  const el = root.querySelector(".field")
-  if (el && "isPointInFill" in el) return el as SVGGeometryElement
-  return null
-}
-
 /** Parse an SVG string, returning viewBox dimensions and inner content. */
 function parseSvg(svgStr: string): { viewBox: string; w: number; h: number; inner: string } | null {
   try {
@@ -97,14 +74,12 @@ function parseSvg(svgStr: string): { viewBox: string; w: number; h: number; inne
 }
 
 /**
- * Renders an animated robot that runs the control law live via
- * requestAnimationFrame and updates SVG elements directly (no React re-renders).
+ * Replays a simulated trajectory with requestAnimationFrame and updates SVG
+ * elements directly (no React re-renders).
  */
 function AnimatedRobot({
   playing,
-  waypoints,
-  controller,
-  reverse,
+  trajectory,
   robot,
   fh,
   strokeRobot,
@@ -115,9 +90,7 @@ function AnimatedRobot({
   onFinished,
 }: {
   playing: boolean
-  waypoints: Pose[]
-  controller: ControllerParams
-  reverse: boolean
+  trajectory: TrajectoryPoint[]
   robot: RobotConfig
   fh: number
   strokeRobot: number
@@ -132,16 +105,18 @@ function AnimatedRobot({
   const wheel2Ref = useRef<SVGLineElement>(null)
   const headingLineRef = useRef<SVGLineElement>(null)
   const arrowRef = useRef<SVGPolygonElement>(null)
-  const simState = useRef<SimState>(createSimState(waypoints))
+  const elapsedRef = useRef(0)
 
-  // Reset sim state when waypoints/controller change
+  // Rewind when the trajectory changes
   useEffect(() => {
-    simState.current = createSimState(waypoints)
-    updateDom(waypoints[0])
+    elapsedRef.current = 0
+    if (trajectory.length > 0) updateDom(trajectory[0], false)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [waypoints, controller])
+  }, [trajectory])
 
-  function updateDom(pose: Pose) {
+  function updateDom(pose: Pose, contact: boolean) {
+    bodyRef.current?.setAttribute("fill", contact ? CONTACT_FILL : BODY_FILL)
+    bodyRef.current?.setAttribute("stroke", contact ? CONTACT_STROKE : BODY_STROKE)
     const corners = robotCornersInField(robot, pose)
     const pts = corners.map((c) => {
       const s = toSvg(c.x, c.y, fh)
@@ -183,36 +158,38 @@ function AnimatedRobot({
 
   // Animation loop
   useEffect(() => {
-    if (!playing || waypoints.length < 2) return
+    if (!playing) return
+    if (trajectory.length < 2) { onFinished(); return }
+    const duration = trajectory[trajectory.length - 1].t
     let prevTs: number | null = null
+    let index = 0
     let rafId: number
 
     const tick = (timestamp: number) => {
       if (prevTs === null) { prevTs = timestamp; rafId = requestAnimationFrame(tick); return }
-      const elapsed = Math.min((timestamp - prevTs) / 1000, 0.05)
+      elapsedRef.current += Math.min((timestamp - prevTs) / 1000, 0.05)
       prevTs = timestamp
 
-      const state = simState.current
-      simulationAdvance(state, waypoints, controller, elapsed, reverse)
-
-      if (state.finished) {
+      if (elapsedRef.current >= duration) {
+        updateDom(trajectory[trajectory.length - 1], false)
         onFinished()
         return
       }
 
-      updateDom(state.pose)
+      while (index < trajectory.length - 1 && trajectory[index + 1].t <= elapsedRef.current) index++
+      updateDom(trajectory[index], trajectory[index].contact)
       rafId = requestAnimationFrame(tick)
     }
 
     rafId = requestAnimationFrame(tick)
     return () => { cancelAnimationFrame(rafId) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [playing, waypoints, controller, reverse])
+  }, [playing, trajectory])
 
   return (
     <g pointerEvents="none">
       <polygon ref={bodyRef}
-        fill="rgba(42,157,143,0.3)" stroke="#2a9d8f"
+        fill={BODY_FILL} stroke={BODY_STROKE}
         strokeWidth={strokeRobot * 2}
       />
       <line ref={wheel1Ref} stroke="#264653" strokeWidth={strokeWheel} />
@@ -232,8 +209,7 @@ type DragMode =
 interface FieldCanvasProps {
   field: FieldConfig
   robot: RobotConfig
-  controller: ControllerParams
-  overrides: SegmentOverrides
+  trajectory: TrajectoryPoint[]
   waypoints: WaypointRef[]
   animating: boolean
   playing: boolean
@@ -253,8 +229,7 @@ interface FieldCanvasProps {
 export default function FieldCanvas({
   field,
   robot,
-  controller,
-  overrides,
+  trajectory,
   waypoints,
   animating,
   playing,
@@ -271,7 +246,6 @@ export default function FieldCanvas({
   onSegmentFinished,
 }: FieldCanvasProps) {
   const svgRef = useRef<SVGSVGElement>(null)
-  const fieldSvgRef = useRef<SVGSVGElement>(null)
   const [pxToUnit, setPxToUnit] = useState(0.3)
   const dragRef = useRef<DragMode>({ kind: "none" })
   const waypointsRef = useRef(waypoints)
@@ -357,116 +331,28 @@ export default function FieldCanvas({
     return () => { ro.disconnect() }
   }, [viewW, viewH])
 
-  // Effective controller params (global + segment overrides)
-  const effController = useMemo(
-    () => effectiveParams(controller, overrides),
-    [controller, overrides],
-  )
-  const reverse = overrides.reverse ?? false
-
-  // Trajectory simulation
-  const trajectory = useMemo(
-    () =>
-      waypoints.length >= 2
-        ? simulateTrajectory(waypoints, effController, reverse)
-        : [],
-    [waypoints, effController, reverse],
-  )
-
   const isAnimating = animating
 
-  // Per-point collision check: .field boundary + .obstacle elements
-  // Must be useEffect (not useMemo) because it reads DOM refs that update after render.
-  const [trajSegments, setTrajSegments] = useState<{ pts: string; ok: boolean }[]>([])
-  /* eslint-disable react-hooks/set-state-in-effect -- reads DOM refs, must be effect */
-  useEffect(() => {
-    if (trajectory.length < 2) { setTrajSegments([]); return }
-    const svg = svgRef.current
-    if (!svg) { setTrajSegments([]); return }
-    const mainCtm = svg.getScreenCTM()
-    if (!mainCtm) { setTrajSegments([]); return }
-
-    // Field boundary element
-    const fieldEl = fieldSvgRef.current ? findFieldBoundary(fieldSvgRef.current) : null
-    let fieldToLocal: DOMMatrix | null = null
-    if (fieldEl) {
-      const elCtm = fieldEl.getScreenCTM()
-      if (elCtm) {
-        const inv = elCtm.inverse()
-        if (!isNaN(inv.a)) fieldToLocal = inv.multiply(mainCtm)
-      }
-    }
-
-    // Obstacle elements
-    const obstacles = fieldSvgRef.current ? collectObstacles(fieldSvgRef.current) : []
-    const obstacleTransforms: { el: SVGGeometryElement; toLocal: DOMMatrix }[] = []
-    for (const el of obstacles) {
-      const elCtm = el.getScreenCTM()
-      if (!elCtm) continue
-      const inv = elCtm.inverse()
-      if (isNaN(inv.a)) continue
-      obstacleTransforms.push({ el, toLocal: inv.multiply(mainCtm) })
-    }
-
-    const SAMPLES_PER_EDGE = 2
-
-    const inBounds = trajectory.map((tp) => {
-      const corners = robotCornersInField(robot, tp)
-      const n = corners.length
-      let ok = true
-      for (let i = 0; i < n; i++) {
-        const a = corners[i]
-        const b = corners[(i + 1) % n]
-        for (let j = 0; j < SAMPLES_PER_EDGE; j++) {
-          const t = j / SAMPLES_PER_EDGE
-          const fx = a.x + (b.x - a.x) * t
-          const fy = a.y + (b.y - a.y) * t
-          const svgPt = new DOMPoint(fx + PAD, (fh - fy) + PAD)
-
-          // Field boundary: must be inside .field
-          if (fieldEl && fieldToLocal) {
-            if (!fieldEl.isPointInFill(svgPt.matrixTransform(fieldToLocal))) {
-              ok = false
-            }
-          } else if (fx < 0 || fx > fw || fy < 0 || fy > fh) {
-            ok = false
-          }
-
-          // Obstacles: must not be inside any .obstacle
-          for (const { el, toLocal } of obstacleTransforms) {
-            if (el.isPointInFill(svgPt.matrixTransform(toLocal))) {
-              ok = false
-            }
-          }
-        }
-      }
-      return ok
-    })
-
+  // The simulated trajectory, split where the robot starts or stops touching an obstacle
+  const trajSegments = useMemo(() => {
     const segs: { pts: string; ok: boolean }[] = []
     let start = 0
-    for (let i = 1; i < trajectory.length; i++) {
-      if (inBounds[i] !== inBounds[start]) {
-        const slice = trajectory.slice(start, i + 1)
-        const pts = slice.map((tp) => {
-          const p = toSvg(tp.x, tp.y, fh)
-          return `${p.x},${p.y}`
-        }).join(" ")
-        segs.push({ pts, ok: inBounds[start] })
-        start = i
-      }
-    }
-    const slice = trajectory.slice(start)
-    if (slice.length >= 2) {
-      const pts = slice.map((tp) => {
+    const points = (slice: TrajectoryPoint[]) =>
+      slice.map((tp) => {
         const p = toSvg(tp.x, tp.y, fh)
         return `${p.x},${p.y}`
       }).join(" ")
-      segs.push({ pts, ok: inBounds[start] })
+    for (let i = 1; i < trajectory.length; i++) {
+      if (trajectory[i].contact !== trajectory[start].contact) {
+        segs.push({ pts: points(trajectory.slice(start, i + 1)), ok: !trajectory[start].contact })
+        start = i
+      }
     }
-    setTrajSegments(segs)
-  }, [trajectory, robot, fw, fh, field.svg])
-  /* eslint-enable react-hooks/set-state-in-effect */
+    if (trajectory.length - start >= 2) {
+      segs.push({ pts: points(trajectory.slice(start)), ok: !trajectory[start].contact })
+    }
+    return segs
+  }, [trajectory, fh])
 
   // Pixel-scaled sizes (in viewBox units)
   const WP_R = 8 * pxToUnit
@@ -731,7 +617,6 @@ export default function FieldCanvas({
         {/* Field SVG content */}
         {svgData && (
           <svg
-            ref={fieldSvgRef}
             x={PAD} y={PAD}
             width={fw} height={fh}
             viewBox={svgData.viewBox}
@@ -785,6 +670,7 @@ export default function FieldCanvas({
           <polyline key={`tr${i}`} points={seg.pts} fill="none"
             stroke="#e63946"
             strokeWidth={seg.ok ? STROKE_TRAJ : STROKE_TRAJ_COLLIDE}
+            strokeLinecap="round"
             opacity={isAnimating ? 0.25 : 1}
             pointerEvents="none"
           />
@@ -875,9 +761,7 @@ export default function FieldCanvas({
         {isAnimating && (
           <AnimatedRobot
             playing={playing}
-            waypoints={waypoints}
-            controller={effController}
-            reverse={reverse}
+            trajectory={trajectory}
             robot={robot}
             fh={fh}
             strokeRobot={STROKE_ROBOT}

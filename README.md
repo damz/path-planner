@@ -56,7 +56,7 @@ The app is a React and TypeScript single-page app built with Vite. The simulatio
 
 ### Control law
 
-The robot follows each segment with the graceful-steering controller of [Park and Kuipers, ICRA 2011](https://doi.org/10.1109/ICRA.2011.5980167). The controller exists twice: in TypeScript for the simulation (`src/simulation.ts`) and in MicroPython for the robot (`GracefulController` in `src/drive_simplified.py`). The exported program contains the Python version, the odometry, and one controller call per segment.
+The robot follows each segment with the graceful-steering controller of [Park and Kuipers, ICRA 2011](https://doi.org/10.1109/ICRA.2011.5980167). The controller is written once, in MicroPython (`GracefulController` in `src/drive_simplified.py`), and the simulation runs that same code. The exported program contains the Python version, the odometry, and one controller call per segment. The simulation splits the work as the robot does. The program runs on MicroPython compiled to WebAssembly, in a worker. TypeScript (`src/sim/`) simulates the physical robot: it turns motor commands into movement, stops the robot at obstacles and the mat edge, and answers the program's encoder and gyro reads. The canvas draws the resulting path.
 
 The controller does not plan a path. At each step it compares the measured pose with the next target pose and outputs a forward speed `v` and a turn rate `omega`. A wheel slip changes the measured pose, and the next step corrects it.
 
