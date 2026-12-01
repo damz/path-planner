@@ -9,6 +9,7 @@ import type {
   Point,
   Pose,
   RobotConfig,
+  SegmentCodeKey,
   SegmentOverrides,
 } from "../types";
 import { AVATARS } from "../avatars";
@@ -35,6 +36,7 @@ import {
   writeController,
   writeField,
   writeOverrides,
+  writeSegmentCode,
   writeRobot,
   patchPose,
   insertWaypoint,
@@ -353,6 +355,7 @@ export function useYjsMutations(doc: Y.Doc) {
     setRobot: useCallback((r: RobotConfig) => { writeRobot(doc, r); }, [doc]),
     setController: useCallback((c: ControllerParams) => { writeController(doc, c); }, [doc]),
     setOverrides: useCallback((segIdx: number, o: SegmentOverrides) => { writeOverrides(doc, segIdx, o); }, [doc]),
+    setSegmentCode: useCallback((segIdx: number, key: SegmentCodeKey, code: string) => { writeSegmentCode(doc, segIdx, key, code); }, [doc]),
     patchPose: useCallback((ref: Y.Map<number>, patch: Partial<Pose>) => { patchPose(ref, patch); }, []),
     insertWaypoint: useCallback((segIdx: number, atIdx: number, pose: Pose) => { insertWaypoint(doc, segIdx, atIdx, pose); }, [doc]),
     removeWaypoint: useCallback((segIdx: number, ref: Y.Map<number>) => { removeWaypoint(doc, segIdx, ref); }, [doc]),

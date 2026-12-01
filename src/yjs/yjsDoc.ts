@@ -5,6 +5,7 @@ import type {
   Pose,
   RobotConfig,
   Segment,
+  SegmentCodeKey,
   SegmentOverrides,
 } from "../types";
 import {
@@ -100,6 +101,8 @@ export function readStartPose(doc: Y.Doc): WaypointRef {
 export interface SegmentWithRefs {
   waypoints: WaypointRef[];
   overrides: SegmentOverrides;
+  before: string;
+  after: string;
 }
 
 function readSegmentWithRefs(m: Y.Map<unknown>): SegmentWithRefs {
@@ -115,12 +118,17 @@ function readSegmentWithRefs(m: Y.Map<unknown>): SegmentWithRefs {
     }
   }
 
-  return { waypoints, overrides };
+  return {
+    waypoints,
+    overrides,
+    before: (m.get("before") as string | undefined) ?? "",
+    after: (m.get("after") as string | undefined) ?? "",
+  };
 }
 
 export function readSegments(doc: Y.Doc): SegmentWithRefs[] {
   const arr = getSegmentsArray(doc);
-  if (arr.length === 0) return [{ waypoints: [], overrides: {} }];
+  if (arr.length === 0) return [{ waypoints: [], overrides: {}, before: "", after: "" }];
   return arr.toArray().map(readSegmentWithRefs);
 }
 
@@ -151,6 +159,8 @@ function segmentToYMap(seg: Segment): Y.Map<unknown> {
     ov.set(k, v);
   }
   m.set("overrides", ov);
+  if (seg.before) m.set("before", seg.before);
+  if (seg.after) m.set("after", seg.after);
   return m;
 }
 
@@ -199,6 +209,14 @@ export function writeOverrides(doc: Y.Doc, segIdx: number, overrides: SegmentOve
       ov.set(k, v);
     }
     seg.set("overrides", ov);
+  });
+}
+
+export function writeSegmentCode(doc: Y.Doc, segIdx: number, key: SegmentCodeKey, code: string): void {
+  const seg = getSegmentsArray(doc).get(segIdx) as Y.Map<unknown> | undefined;
+  if (!seg) return;
+  doc.transact(() => {
+    seg.set(key, code);
   });
 }
 

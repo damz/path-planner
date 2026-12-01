@@ -46,7 +46,13 @@ export interface SegmentOverrides {
 export interface Segment {
   waypoints: Pose[];
   overrides: SegmentOverrides;
+  /** Python run before the segment's path. */
+  before?: string;
+  /** Python run after the segment's path. */
+  after?: string;
 }
+
+export type SegmentCodeKey = "before" | "after";
 
 export interface AppState {
   field: FieldConfig;

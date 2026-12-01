@@ -76,6 +76,8 @@ export default function ConfigPanel({
     return segments.map((s) => ({
       waypoints: s.waypoints.map(({ x, y, theta }) => ({ x, y, theta })),
       overrides: s.overrides,
+      before: s.before,
+      after: s.after,
     }));
   }
 

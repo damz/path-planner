@@ -9,7 +9,7 @@ import SimulationOutput from "./components/SimulationOutput";
 import WaypointPanel from "./components/WaypointPanel";
 import { generateProgram } from "./programCodegen";
 import { useSegmentTrajectories, useSimulation } from "./sim/useSimulation";
-import type { Pose, RobotConfig } from "./types";
+import type { Pose, RobotConfig, SegmentCodeKey } from "./types";
 import type { WaypointRef } from "./yjs/yjsDoc";
 import {
   useYjsSession,
@@ -127,6 +127,10 @@ export default function App() {
     return [segStart, ...currentSegment.waypoints];
   }, [safeIdx, startPose, segments, currentSegment.waypoints]);
 
+  const handleCodeChange = useCallback((key: SegmentCodeKey, code: string) => {
+    mutations.setSegmentCode(safeIdx, key, code);
+  }, [mutations, safeIdx]);
+
   const handleOverridesChange = useCallback((o: typeof overrides) => {
     mutations.setOverrides(safeIdx, o);
   }, [mutations, safeIdx]);
@@ -240,6 +244,8 @@ export default function App() {
           <WaypointPanel
             waypoints={effectiveWaypoints}
             overrides={overrides}
+            before={currentSegment.before}
+            after={currentSegment.after}
             controller={controller}
             currentSegment={safeIdx}
             totalSegments={segments.length}
@@ -248,6 +254,7 @@ export default function App() {
             onRotateWaypoint={handleRotateWaypoint}
             onDeleteWaypoint={handleDeleteWaypoint}
             onOverridesChange={handleOverridesChange}
+            onCodeChange={handleCodeChange}
             onPrev={() => { setCurrentIdx((i) => Math.max(0, i - 1)); }}
             onNext={() => { setCurrentIdx((i) => Math.min(segments.length - 1, i + 1)); }}
             onAddBefore={handleAddSegmentBefore}
