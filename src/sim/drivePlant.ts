@@ -45,8 +45,8 @@ function wrap(a: number): number {
 
 /**
  * The physical robot and its world. The program sees only motors, encoders and
- * a gyro, through the modules from `modules()`. Time is virtual: it advances
- * by one tick each time the program reads the clock.
+ * a gyro, through `lego_runtime.py` and the host module from `modules()`. Time
+ * is virtual: it advances by one tick each time the program reads the clock.
  */
 export class DrivePlant {
   readonly trace: TracePoint[]
@@ -77,27 +77,22 @@ export class DrivePlant {
     for (let left = ms; left > 0; left -= TICK_MS) this.advance(Math.min(TICK_MS, left))
   }
 
-  /** Modules to register with MicroPython, keyed by module name. */
+  /**
+   * JavaScript modules to register with MicroPython, keyed by module name.
+   * `_sim_host` is the robot as `lego_runtime.py` sees it; `simulator` is for
+   * the generated program.
+   */
   modules(): Record<string, object> {
     return {
-      motor: {
-        run: (port: number, dps: number) => { this.run(port, dps) },
-        stop: (port: number) => { this.run(port, 0) },
-        reset_relative_position: (port: number, value: number) => { this.resetPosition(port, value) },
-        relative_position: (port: number) => this.position(port),
-      },
-      hub: {
-        port: { A: 0, B: 1, C: 2, D: 3, E: 4, F: 5 },
-        motion_sensor: { tilt_angles: () => [this.yawDecidegrees(), 0, 0] },
-      },
-      time: {
-        ticks_ms: () => this.ticksMs(),
-        ticks_us: () => this.ticksMs() * 1000,
-        ticks_diff: (a: number, b: number) => a - b,
-        ticks_add: (a: number, b: number) => a + b,
-        sleep: (s: number) => { this.sleepMs(s * 1000) },
+      _sim_host: {
+        set_motor_speed: (port: number, dps: number) => { this.run(port, dps) },
+        motor_position: (port: number) => this.position(port),
+        reset_motor_position: (port: number, value: number) => { this.resetPosition(port, value) },
+        motor_velocity: (port: number) => this.velocity(port),
+        yaw_decidegrees: () => this.yawDecidegrees(),
+        clock_ms: () => this.ticksMs(),
+        now_ms: () => this.nowMs,
         sleep_ms: (ms: number) => { this.sleepMs(ms) },
-        time: () => this.nowMs / 1000,
       },
       simulator: {
         mark: (segment: number) => { this.segmentStarts[segment] = this.trace.length - 1 },
@@ -109,6 +104,12 @@ export class DrivePlant {
     const clamped = Math.max(-MAX_MOTOR_DPS, Math.min(MAX_MOTOR_DPS, dps))
     if (port === this.config.leftPort) this.leftDps = clamped
     if (port === this.config.rightPort) this.rightDps = clamped
+  }
+
+  private velocity(port: number): number {
+    if (port === this.config.leftPort) return this.leftDps
+    if (port === this.config.rightPort) return this.rightDps
+    return 0
   }
 
   private resetPosition(port: number, value: number): void {

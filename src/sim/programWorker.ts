@@ -1,5 +1,6 @@
 import { loadMicroPython } from "@micropython/micropython-webassembly-pyscript/micropython.mjs"
 import wasmUrl from "@micropython/micropython-webassembly-pyscript/micropython.wasm?url"
+import legoRuntime from "./lego_runtime.py?raw"
 import { DrivePlant } from "./drivePlant"
 import type { PlantConfig } from "./drivePlant"
 import type { RunRequest, RunResult } from "./runProgram"
@@ -18,6 +19,7 @@ async function run({ program, plant: config }: RunRequest): Promise<RunResult> {
 
   let error: string | null = null
   try {
+    mp.runPython(legoRuntime)
     mp.runPython(program)
   } catch (e) {
     error = e instanceof Error ? e.message : String(e)
