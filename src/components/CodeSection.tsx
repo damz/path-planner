@@ -1,8 +1,11 @@
-import { ChevronDown, ChevronRight } from "@untitledui/icons";
+import { Plus } from "@untitledui/icons";
 import { useState } from "react";
 import CodeField from "./CodeField";
 
-/** A collapsible code box. A dot in the header marks a box that holds code. */
+/**
+ * A code box for a segment. Without code it is a link that adds one; with code
+ * it is the box under its heading.
+ */
 export default function CodeSection({
   title,
   value,
@@ -17,24 +20,26 @@ export default function CodeSection({
   placeholder?: string;
   onChange: (code: string) => void;
 }) {
-  const [open, setOpen] = useState(false);
+  const [addingKey, setAddingKey] = useState<string | null>(null);
+  const adding = addingKey === fieldKey;
+
+  if (value.trim() === "" && !adding) {
+    return (
+      <button
+        type="button"
+        className="code-add"
+        onClick={() => { setAddingKey(fieldKey); }}
+      >
+        <Plus size={14} /> Add {title.toLowerCase()}
+      </button>
+    );
+  }
   return (
     <>
       <div className="section-header">
-        <h3>
-          <button
-            type="button"
-            className="code-toggle"
-            aria-expanded={open}
-            onClick={() => { setOpen(!open); }}
-          >
-            {open ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-            {title}
-            {value.trim() !== "" && <span className="code-dot" title="Has code" />}
-          </button>
-        </h3>
+        <h3>{title}</h3>
       </div>
-      {open && <CodeField key={fieldKey} value={value} placeholder={placeholder} onChange={onChange} />}
+      <CodeField key={fieldKey} value={value} placeholder={placeholder} autoFocus={adding} onChange={onChange} />
     </>
   );
 }

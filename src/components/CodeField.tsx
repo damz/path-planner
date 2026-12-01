@@ -9,10 +9,12 @@ const COMMIT_DELAY_MS = 400;
 export default function CodeField({
   value,
   placeholder,
+  autoFocus = false,
   onChange,
 }: {
   value: string;
   placeholder?: string;
+  autoFocus?: boolean;
   onChange: (code: string) => void;
 }) {
   const ref = useRef<HTMLTextAreaElement>(null);
@@ -45,6 +47,7 @@ export default function CodeField({
       defaultValue={value}
       placeholder={placeholder}
       spellCheck={false}
+      autoFocus={autoFocus}
       rows={4}
       onChange={() => {
         window.clearTimeout(timer.current);
