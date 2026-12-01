@@ -20,7 +20,7 @@ The robot follows waypoints instead of a list of "drive 50 cm, turn 90 degrees" 
 
    ![Robot editor with corner coordinates](docs/images/robot-editor.png)
 
-3. The mat is the map. The robot starts at the lower left.
+3. The mat is the map. The robot starts in a launch area with its back against the bottom wall.
 
    ![The BIOGLOW mat with the robot at its start position](docs/images/field-mat.png)
 
@@ -29,8 +29,12 @@ The robot follows waypoints instead of a list of "drive 50 cm, turn 90 degrees" 
 
    ![The simulated robot part-way along its route](docs/images/simulation.png)
 
-6. Drag waypoints to move them. Click a path to insert a point. Right-click a waypoint to delete it.
-7. Press "Copy program" and paste the result into the SPIKE app.
+6. Add Python before or after a segment when the robot must do something the controller does not do. `c.straight(cm)`, `c.rotate(degrees)` and `c.rotate_to(degrees)` move the robot and keep its position estimate current, so the next path starts from where the robot really is. The simulation runs this code too and shows what it prints.
+
+   ![Segment 2: a reverse path between manual steps, with the program output](docs/images/manual-steps.png)
+
+7. Drag waypoints to move them. Click a path to insert a point. Right-click a waypoint to delete it.
+8. Press "Copy program" and paste the result into the SPIKE app.
 
 The robot drives a smooth curve between waypoints, not straight segments. The controller settings (`k1`, `k2`, `v_max` and others) change the shape of the curve and the speed. Change a value and watch the route change.
 
