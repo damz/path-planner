@@ -161,13 +161,13 @@ export function simulateTrajectory(
   const state = createSimState(waypoints)
   let t = 0
 
-  trajectory.push({ ...state.pose, v: 0, omega: 0, t: 0 })
+  trajectory.push({ ...state.pose, v: 0, omega: 0, t: 0, contact: false })
 
   for (let step = 0; step < maxSteps; step++) {
     const result = simulationStep(state, waypoints, params, reverse, DT)
     if (!result) break
     t += DT
-    trajectory.push({ ...state.pose, v: result.v, omega: result.omega, t })
+    trajectory.push({ ...state.pose, v: result.v, omega: result.omega, t, contact: false })
   }
 
   return trajectory

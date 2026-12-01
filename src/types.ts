@@ -62,6 +62,8 @@ export interface TrajectoryPoint extends Pose {
   v: number;
   omega: number;
   t: number;
+  /** The robot is stopped by an obstacle or the field boundary. */
+  contact: boolean;
 }
 
 export const DEFAULT_FIELD: FieldConfig = {

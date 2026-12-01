@@ -5,7 +5,10 @@ import { Group, Panel, Separator, useDefaultLayout } from "react-resizable-panel
 import ConfigPanel from "./components/ConfigPanel";
 import ConfirmDialog from "./components/ConfirmDialog";
 import FieldCanvas from "./components/FieldCanvas";
+import SimulationOutput from "./components/SimulationOutput";
 import WaypointPanel from "./components/WaypointPanel";
+import { generateProgram } from "./programCodegen";
+import { useSegmentTrajectories, useSimulation } from "./sim/useSimulation";
 import type { Pose, RobotConfig } from "./types";
 import type { WaypointRef } from "./yjs/yjsDoc";
 import {
@@ -91,6 +94,14 @@ export default function App() {
   const peers = usePeers(awareness);
 
   const currentSegment = segments[safeIdx];
+
+  const program = useMemo(
+    () => generateProgram(robot, controller, startPose, segments, { simulatorMarkers: true }),
+    [robot, controller, startPose, segments],
+  );
+  const simulation = useSimulation(program, robot, startPose, field);
+  const trajectories = useSegmentTrajectories(simulation.result, segments.length);
+  const trajectory = trajectories[safeIdx];
   const overrides = currentSegment.overrides;
 
   // Compute effective waypoints: [segStart, ...segment.waypoints]
@@ -158,9 +169,9 @@ export default function App() {
 
   const handleSegmentFinished = useCallback(() => {
     setCurrentIdx((prev) => {
-      // Skip empty segments (no waypoints → nothing to animate)
+      // Skip segments where the robot does not move
       let next = prev + 1;
-      while (next < segments.length && segments[next].waypoints.length === 0) {
+      while (next < segments.length && trajectories[next].length < 2) {
         next++;
       }
       if (next < segments.length) return next;
@@ -169,7 +180,7 @@ export default function App() {
       setPlaying(false);
       return animStartIdx;
     });
-  }, [segments, setCurrentIdx, animStartIdx]);
+  }, [segments.length, trajectories, setCurrentIdx, animStartIdx]);
 
   // --- Ref-based callbacks ---
 
@@ -247,11 +258,11 @@ export default function App() {
       </Panel>
       <Separator className="resize-handle" />
       <Panel id="canvas">
+        <div className="canvas-stack">
         <FieldCanvas
           field={field}
           robot={robot}
-          controller={controller}
-          overrides={overrides}
+          trajectory={trajectory}
           waypoints={effectiveWaypoints}
           animating={animating}
           playing={playing}
@@ -267,6 +278,8 @@ export default function App() {
           onExitAnimation={handleStop}
           onSegmentFinished={handleSegmentFinished}
         />
+        <SimulationOutput result={simulation.result} running={simulation.running} />
+        </div>
       </Panel>
       <Outlet context={{
         doc,

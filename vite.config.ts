@@ -22,4 +22,5 @@ function markdown(): Plugin {
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [markdown(), react()],
+  worker: { format: 'es' },
 })
