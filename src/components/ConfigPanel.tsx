@@ -1,4 +1,4 @@
-import { Check, Clipboard, Copy01, DotsVertical, Download01, Edit02, HelpCircle, RefreshCw01, Tool01, Upload01 } from "@untitledui/icons";
+import { Check, ChevronDown, ChevronRight, Clipboard, Copy01, DotsVertical, Download01, Edit02, HelpCircle, RefreshCw01, Tool01, Upload01 } from "@untitledui/icons";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import * as Tooltip from "@radix-ui/react-tooltip";
 import type { ReactNode } from "react";
@@ -57,6 +57,7 @@ export default function ConfigPanel({
   const fileRef = useRef<HTMLInputElement>(null);
   const [helpOpen, setHelpOpen] = useState(false);
   const [programCopied, setProgramCopied] = useState(false);
+  const [controllerOpen, setControllerOpen] = useState(false);
 
   const fieldDims = useMemo(() => {
     try {
@@ -184,45 +185,63 @@ export default function ConfigPanel({
         onChange={handleSvgLoad} />
 
       <div className="section-header">
-        <h3>Default Controller</h3>
+        <h3>
+          <button
+            type="button"
+            className="collapse-toggle"
+            aria-expanded={controllerOpen}
+            onClick={() => { setControllerOpen(!controllerOpen); }}
+          >
+            {controllerOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+            Default Controller
+          </button>
+        </h3>
       </div>
-      <NumField
-        label="v_max (cm/s)"
-        title="Maximum linear velocity of the robot"
-        value={controller.vMax}
-        step={1}
-        onChange={(v) => { onControllerChange({ ...controller, vMax: v }); }}
-      />
-      <NumField
-        label="k1"
-        title="Ratio of heading convergence to distance convergence. k1=0 gives straight lines; larger values align heading earlier, producing more curved paths. (Paper: k_phi, default 1)"
-        value={controller.k1}
-        onChange={(v) => { onControllerChange({ ...controller, k1: v }); }}
-      />
-      <NumField
-        label="k2"
-        title="Steering gain — how fast heading converges to the reference. Higher = tighter corrections. Must be >0, k2>>1 recommended. (Paper: k_delta, default 3)"
-        value={controller.k2}
-        onChange={(v) => { onControllerChange({ ...controller, k2: v }); }}
-      />
-      <NumField
-        label="beta"
-        title="Velocity scaling with curvature: v = v_max / (1 + beta * |kappa|^lambda). Higher = slower on curves. Must be >0. (Paper default: 0.4)"
-        value={controller.beta}
-        onChange={(v) => { onControllerChange({ ...controller, beta: v }); }}
-      />
-      <NumField
-        label="lambda"
-        title="Curvature exponent in velocity formula. Higher = velocity stays near v_max at low curvature but drops more steeply. Must be >1. (Paper default: 2)"
-        value={controller.lambda}
-        onChange={(v) => { onControllerChange({ ...controller, lambda: v }); }}
-      />
-      <NumField
-        label="r_thresh (cm)"
-        title="Distance threshold for waypoint switching and final approach slowdown"
-        value={controller.rThresh}
-        onChange={(v) => { onControllerChange({ ...controller, rThresh: v }); }}
-      />
+      {controllerOpen ? (
+        <>
+          <NumField
+            label="v_max (cm/s)"
+            title="Maximum linear velocity of the robot"
+            value={controller.vMax}
+            step={1}
+            onChange={(v) => { onControllerChange({ ...controller, vMax: v }); }}
+          />
+          <NumField
+            label="k1"
+            title="Ratio of heading convergence to distance convergence. k1=0 gives straight lines; larger values align heading earlier, producing more curved paths. (Paper: k_phi, default 1)"
+            value={controller.k1}
+            onChange={(v) => { onControllerChange({ ...controller, k1: v }); }}
+          />
+          <NumField
+            label="k2"
+            title="Steering gain — how fast heading converges to the reference. Higher = tighter corrections. Must be >0, k2>>1 recommended. (Paper: k_delta, default 3)"
+            value={controller.k2}
+            onChange={(v) => { onControllerChange({ ...controller, k2: v }); }}
+          />
+          <NumField
+            label="beta"
+            title="Velocity scaling with curvature: v = v_max / (1 + beta * |kappa|^lambda). Higher = slower on curves. Must be >0. (Paper default: 0.4)"
+            value={controller.beta}
+            onChange={(v) => { onControllerChange({ ...controller, beta: v }); }}
+          />
+          <NumField
+            label="lambda"
+            title="Curvature exponent in velocity formula. Higher = velocity stays near v_max at low curvature but drops more steeply. Must be >1. (Paper default: 2)"
+            value={controller.lambda}
+            onChange={(v) => { onControllerChange({ ...controller, lambda: v }); }}
+          />
+          <NumField
+            label="r_thresh (cm)"
+            title="Distance threshold for waypoint switching and final approach slowdown"
+            value={controller.rThresh}
+            onChange={(v) => { onControllerChange({ ...controller, rThresh: v }); }}
+          />
+        </>
+      ) : (
+        <p className="collapse-summary">
+          v_max {controller.vMax} · k1 {controller.k1} · k2 {controller.k2} · β {controller.beta} · λ {controller.lambda} · r {controller.rThresh}
+        </p>
+      )}
 
       {children}
 
