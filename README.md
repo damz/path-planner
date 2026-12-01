@@ -2,7 +2,7 @@
 
 A browser tool for planning autonomous runs of a FIRST LEGO League robot (LEGO SPIKE Prime, two driven wheels). Place waypoints on the game mat, simulate the run, and copy the MicroPython program to the robot.
 
-Live: https://path-planner.pages.dev
+Live: https://pathplanner.lebitbot.com
 
 ![A planned route across the BIOGLOW mat](docs/images/route-planned.png)
 

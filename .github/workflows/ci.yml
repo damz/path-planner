@@ -29,4 +29,5 @@ jobs:
         working-directory: worker
       - run: npm run lint
       - run: npx tsc -p worker
+      - run: npx tsc -p functions
       - run: npm run build
